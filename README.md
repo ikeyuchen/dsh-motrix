@@ -13,7 +13,7 @@
 
 一个模型可见的网关工具 `motrix`（`action = download | tasks | manage`），配套一条系统提示与
 内置下载守卫。守卫只拦 shell 里下载器下载大文件（URL 或输出文件名命中大文件后缀），小文件
-直接放行；没有工具与提示段，常驻 token 为 0。
+直接放行；守卫本身没有工具与提示段，常驻 token 为 0。
 
 | action | 用途 |
 | --- | --- |
@@ -32,7 +32,8 @@
    npm install -g @motrix/cli@latest
    ```
 
-运行环境：Node.js `^22.19.0 || >=24.0.0`，DSH `>=0.2.0-rc.2 <0.4.0-0`（覆盖 0.3.x，不包含 0.4 的预发布版）。
+插件声明：Node.js `^22.19.0 || >=24.0.0`，DSH `>=0.2.0-rc.2 <0.4.0-0`（覆盖 0.3.x，不包含 0.4 的预发布版）。
+DSH 0.3 自身要求 Node.js `^24.22.3 || >=26.13.1`；同时运行插件与宿主时需满足两者。
 
 确认 `motrix` 命令可执行、桌面应用正在运行。桥接不可达时插件会尝试静默拉起应用
 （`--opened-at-login=1`，不弹主窗口；`launchHidden: false` 可关闭）；Linux 会回退到
@@ -53,13 +54,13 @@
 
    ```bash
    git clone https://github.com/ikeyuchen/dsh-motrix.git
-   dsh plugin --profile web add ./dsh-motrix
+   dsh plugin --profile <profile> add ./dsh-motrix
    ```
 
 完成前置条件后，安装无需额外配置。在对话中直接说明需求即可，例如「用 Motrix 下载 <链接> 到
 <目录>」，模型会调用 `motrix`；任务在 Motrix 应用内可见，也可用 `action=tasks` 查询。
 
-镜像源（npmmirror）同步有延迟，可用 `npm ls dsh-motrix` 核对版本。组合包声明在
+镜像源（npmmirror）同步有延迟，可用 `npm view dsh-motrix dist-tags` 核对发布版本。组合包声明在
 `cordis.patch.yml`，依赖以 peer 形式声明，无需构建步骤。
 
 ## 配置
@@ -98,7 +99,7 @@
 | `staleAfterMs` | `60000` | `tasks` 标注 `[stale]` 的时长 |
 | `useWatch` | `true` | 用 `motrix watch --json` 事件流降低轮询 |
 | `watchPollMs` | `5000` | watch 存活时的安全轮询间隔 |
-| `idempotent` | `true` | 派生幂等键，重试不建重复任务 |
+| `idempotent` | `true` | 用桥接层幂等键避免重复任务；桥接在提交前确认不可用时回落 CLI |
 | `guardEnabled` | `true` | 拦截 shell 下载器下载大文件，引导到 `motrix` |
 | `guardAllowPatterns` | `[]` | 守卫放行正则 |
 | `guardLargeExtensions` | 内置 15 项 | 守卫认定的「大文件」URL/输出文件名后缀 |
@@ -109,6 +110,7 @@
 
 - 等待循环以 `completed` / `seeding` / `paused` / `error` 为落定；输出经过紧凑投影。
 - 失败任务带 `errorCode` / `stage` / `source`；多 URL 时单个源失败不影响其余源。
+- 桥接提交的结果无法确认时，不再回落 CLI 重复建任务，而是提示先查询任务。
 - `remove` 对已落定（`completed` / `seeding`）任务先核对文件（存在、普通文件、非符号链接、
   大小可核对且相符）；不符或拿不到路径时只删任务记录并给出 `keptReason`。未落定任务按清理
   未完成文件处理。
@@ -123,9 +125,9 @@
 npm 包内容（`package.json` 的 `files` 白名单）：
 
 ```
-lib/index.js       插件入口（defineTool + Schemastery Config）
+lib/index.js       插件入口（apply + Schemastery Config）
 lib/tools.js       网关工具注册体与辅助
-lib/runner.js      CLI 子进程管理、等待循环、静默拉起
+lib/runner.js      CLI 子进程管理、桥接探测、静默拉起
 lib/inspect.js     结果校验纯函数（失败阶段、header 校验、stale、落盘校验、删除核对）
 lib/guard.js       内置下载守卫（ctx.tools.guard）
 locale/*.json      插件页展示文案（zh/en）

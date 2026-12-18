@@ -17,7 +17,7 @@
 beta 用于上线前验证，不影响稳定版：
 
 ```bash
-npm version prerelease --preid beta --no-git-tag-version   # 0.0.x → 0.0.x-beta.N
+npm version prerelease --preid beta --no-git-tag-version   # beta.N → beta.N+1；稳定版先升 patch 到 beta.0
 # 同步 README「当前 **x.y.z**」与 CHANGELOG，运行 npm run release:check
 git tag v<version> && git push origin main --tags
 ```
@@ -36,6 +36,9 @@ locale 元数据、CHANGELOG 与 README 版本、token 预算、单工具、无�
 `npm pack --dry-run`。
 
 发布前确认目标版本未发布：`npm view dsh-motrix@<version>` 应返回 404。
+
+`npm publish` 成功后，npm 元数据或 tarball 仍可能短暂返回旧版或 404。先确认 Release workflow
+的 Publish 步骤成功，等注册表传播完成再安装验收；不要因暂时 404 立即重复递增版本。
 
 ## 发布
 

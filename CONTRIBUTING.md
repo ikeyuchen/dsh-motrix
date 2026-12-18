@@ -5,8 +5,8 @@
 
 ## 开发
 
-环境：Node.js ≥ 22.19（或 ≥ 24），DSH `>=0.2.0-rc.2 <0.4.0-0`；集成自测另需 Motrix 桌面应用与
-`@motrix/cli`。
+环境：插件声明 Node.js `^22.19.0 || >=24.0.0`、DSH `>=0.2.0-rc.2 <0.4.0-0`；DSH 0.3 自身要求
+Node.js `^24.22.3 || >=26.13.1`。集成自测另需 Motrix 桌面应用与 `@motrix/cli`。
 
 ```bash
 npm install
