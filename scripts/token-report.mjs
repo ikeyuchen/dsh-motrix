@@ -122,11 +122,14 @@ export async function measure(root = ROOT) {
 
 	await apply(ctx, config);
 	const tools = [];
+	const sectionStats = [];
 	for (const def of registered.values()) {
 		const payload = JSON.stringify({ name: def.name, description: def.description, parameters: def.parameters });
 		tools.push({ name: def.name, ...stats(payload), descriptionChars: String(def.description ?? "").length });
+		const guidance = sectionText(def.guidance?.text);
+		if (guidance) sectionStats.push(stats(guidance));
 	}
-	const sectionStats = sections.map((s) => sectionText(s)).filter(Boolean).map((t) => stats(t));
+	sectionStats.push(...sections.map((s) => sectionText(s)).filter(Boolean).map((t) => stats(t)));
 	const toolTokA = tools.reduce((a, t) => a + t.tokA, 0);
 	const toolTokB = tools.reduce((a, t) => a + t.tokB, 0);
 	const sectionTokA = sectionStats.reduce((a, s) => a + s.tokA, 0);

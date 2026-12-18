@@ -13,19 +13,21 @@ const plugin = await import("../lib/index.js");
 const registered = new Map();
 const sections = [];
 const disposers = [];
-const hooks = new Map();
+const guards = [];
 const ctx = {
 	tools: {
 		register(def) { registered.set(def.name, def); },
-		get(name) { return registered.get(name); }
+		get(name) { return registered.get(name); },
+		guard(handler) {
+			guards.push(handler);
+			return () => {
+				const index = guards.indexOf(handler);
+				if (index >= 0) guards.splice(index, 1);
+			};
+		}
 	},
 	systemPrompt: { section(s) { sections.push(s); } },
-	effect(fn) { const dispose = fn(); disposers.push(dispose); return dispose; },
-	// 内置守卫注册 tools/pre-execute 钩子；mock 里记下来，dispose 时移除。
-	on(event, handler) {
-		hooks.set(event, handler);
-		return () => hooks.delete(event);
-	}
+	effect(fn) { const dispose = fn(); disposers.push(dispose); return dispose; }
 };
 
 const config = plugin.Config({});
@@ -33,7 +35,9 @@ console.log("[config defaults]", JSON.stringify(config));
 plugin.apply(ctx, config);
 console.log("[registered tools]", [...registered.keys()].join(", "));
 console.log("[sections]", sections.map((s) => `${s.name}@${s.order}`).join(", "));
-console.log("[section text visible]", sections[0].text({ scope: "root" }).slice(0, 80) + "…");
+const motrixGuidance = registered.get("motrix")?.guidance;
+console.log("[guidance]", motrixGuidance ? `${motrixGuidance.order}: ${String(motrixGuidance.text).slice(0, 80)}…` : "none");
+console.log("[guards]", guards.length);
 
 // 0) 静默拉起解析（纯函数，不启动应用，2026-10-30）：放在网络用例之前，
 //    网络不可用时也能先看到这一组的结论。
@@ -478,4 +482,3 @@ await closeFixture();
 console.log("[fixture] local http server closed");
 
 console.log("SELFTEST DONE");
-

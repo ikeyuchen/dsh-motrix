@@ -32,7 +32,7 @@
    npm install -g @motrix/cli@latest
    ```
 
-运行环境：Node.js `^22.19.0 || >=24.0.0`，DSH `>=0.2.0-rc.2 <0.3.0`。
+运行环境：Node.js `^22.19.0 || >=24.0.0`，DSH `>=0.2.0-rc.2 <0.4.0-0`（覆盖 0.3.x，不包含 0.4 的预发布版）。
 
 确认 `motrix` 命令可执行、桌面应用正在运行。桥接不可达时插件会尝试静默拉起应用
 （`--opened-at-login=1`，不弹主窗口；`launchHidden: false` 可关闭）；Linux 会回退到
@@ -109,8 +109,9 @@
 
 - 等待循环以 `completed` / `seeding` / `paused` / `error` 为落定；输出经过紧凑投影。
 - 失败任务带 `errorCode` / `stage` / `source`；多 URL 时单个源失败不影响其余源。
-- `remove` 前核对文件（存在、普通文件、非符号链接、大小相符），不符时只删任务记录并给出
-  `keptReason`。
+- `remove` 对已落定（`completed` / `seeding`）任务先核对文件（存在、普通文件、非符号链接、
+  大小可核对且相符）；不符或拿不到路径时只删任务记录并给出 `keptReason`。未落定任务按清理
+  未完成文件处理。
 - 停滞检测在下载任务长时间无字节增长时提前返回；`fetching_metadata` 与排队任务不参与判定。
 - 守卫只拦「下载器 + 真正落盘 + 大文件后缀证据」（`guardLargeExtensions`）：证据取自下载 URL 的
   文件名与显式输出文件名，`-e/--referer` 等参数里的 URL 不算。小文件、尺寸未知、`-o /dev/null`、
@@ -126,7 +127,7 @@ lib/index.js       插件入口（defineTool + Schemastery Config）
 lib/tools.js       网关工具注册体与辅助
 lib/runner.js      CLI 子进程管理、等待循环、静默拉起
 lib/inspect.js     结果校验纯函数（失败阶段、header 校验、stale、落盘校验、删除核对）
-lib/guard.js       内置下载守卫（tools/pre-execute）
+lib/guard.js       内置下载守卫（ctx.tools.guard）
 locale/*.json      插件页展示文案（zh/en）
 cordis.patch.yml   组合包声明（insert tool-motrix 一行）
 icon.svg           插件图标

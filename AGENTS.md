@@ -67,7 +67,7 @@ npm pack --dry-run    # 看最终会进包的文件
 |---|---|---|
 | 一个网关工具 `motrix`，不是三个工具 | 三个工具各带一张参数表，常驻 token 更高；`action` 复用同一张表 | 2026-10-24 实测 3→1 |
 | 包名 `dsh-motrix`、行 id `tool-motrix` | 包名是安装标识、行 id 是组合层标识，两者解耦；短前缀与兄弟仓库一致 | `docs/RELEASING.md` |
-| 下载守卫没有工具也没有提示段 | 只在 `tools/pre-execute` 上拦窄口径命令，常驻 token 为 0；自身异常一律 `next()` | `lib/guard.js` |
+| 下载守卫没有工具也没有提示段 | 只在 `ctx.tools.guard` 上拦窄口径命令，常驻 token 为 0；自身异常一律放行 | `lib/guard.js` |
 | `selftest` 不进 CI | 需要真实 Motrix、CLI 与网络；CI 只跑离线契约与发布边界 | `scripts/selftest.mjs` |
 
 ## 提交与推送

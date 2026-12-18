@@ -9,26 +9,36 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
 const plugin = await import("../lib/index.js");
 const { createGuardState, decideGuard } = await import("../lib/guard.js");
+const { registerMotrixTools, waitBudgetFor } = await import("../lib/tools.js");
 
-/** 最小 ctx：记录注册的工具、提示段与事件钩子。 */
-function stubCtx() {
+/** 最小 ctx：记录注册的工具、提示段、守卫与 effect 清理。 */
+function stubCtx({ stripGuidance = false } = {}) {
 	const registered = new Map();
 	const sections = [];
-	const hooks = new Map();
+	const guards = [];
 	const disposers = [];
 	return {
 		registered,
 		sections,
-		hooks,
+		guards,
 		disposers,
 		ctx: {
 			tools: {
 				register(def) {
+					// 模拟 dsh-tools 0.2.x：defineTool 会丢弃未知的 guidance 字段。
+					if (stripGuidance) delete def.guidance;
 					registered.set(def.name, def);
 					return () => registered.delete(def.name);
 				},
 				get(name, scope) {
 					return scope === undefined || scope === "root" ? registered.get(name) : undefined;
+				},
+				guard(handler) {
+					guards.push(handler);
+					return () => {
+						const index = guards.indexOf(handler);
+						if (index >= 0) guards.splice(index, 1);
+					};
 				}
 			},
 			systemPrompt: {
@@ -42,10 +52,6 @@ function stubCtx() {
 				disposers.push(dispose);
 				return dispose;
 			},
-			on(event, handler) {
-				hooks.set(event, handler);
-				return () => hooks.delete(event);
-			},
 			logger: { debug() {}, info() {}, warn() {}, error() {} }
 		}
 	};
@@ -58,17 +64,29 @@ test("插件导出契约", () => {
 	assert.equal(typeof plugin.Config, "function");
 });
 
-test("apply 注册单个网关工具与一条系统提示", async () => {
-	const { ctx, registered, sections, hooks, disposers } = stubCtx();
+test("apply 注册单个网关工具与新宿主 guidance 提示段", async () => {
+	const { ctx, registered, sections, guards, disposers } = stubCtx();
 	const config = plugin.Config({});
 	plugin.apply(ctx, config);
 	assert.deepEqual([...registered.keys()], ["motrix"]);
+	const tool = registered.get("motrix");
+	assert.equal(tool.guidance.order, "TOOL_WEB_FETCH");
+	assert.match(tool.guidance.text, /^Motrix for large\/slow links/);
+	// 新宿主由 ctx.tools.register 自己注册 guidance 段，插件不能再手工注册一份。
+	assert.equal(sections.length, 0);
+	assert.equal(guards.length, 1);
+	assert.equal(disposers.length, 1);
+	for (const dispose of disposers) dispose();
+});
+
+test("旧 dsh-tools 不支持 guidance 时回退注册旧提示段", () => {
+	const { ctx, registered, sections } = stubCtx({ stripGuidance: true });
+	plugin.apply(ctx, plugin.Config({}));
+	assert.equal(registered.get("motrix").guidance, undefined);
 	assert.equal(sections.length, 1);
 	assert.equal(sections[0].name, "tool:motrix");
 	assert.equal(sections[0].order, 2050);
-	assert.ok(hooks.has("tools/pre-execute"));
-	assert.equal(disposers.length, 1);
-	for (const dispose of disposers) dispose();
+	assert.match(sections[0].text({ scope: "root" }), /^Motrix for large\/slow links/);
 });
 
 test("工具参数表覆盖三个 action", () => {
@@ -136,6 +154,13 @@ test("下载守卫：大文件拦截与误拦/漏拦回归", () => {
 		"curl -O https://e.com/x.zip",
 		"curl -OJ https://e.com/download/x.zip?id=1",
 		"curl -sLO https://e.com/x.zip",
+		"curl -o big.zip -H 'X-Note: --head' https://example.com/data",
+		"wget -O big.zip \"https://example.com/file?x=--spider\"",
+		"aria2c https://example.com/big.zip?x=--dry-run",
+		"aria2c https://example.com/big.zip?x=-S",
+		"curl -O \\" + "\n  https://example.com/big.zip",
+		"wget \\" + "\n  https://example.com/big.zip",
+		"Invoke-WebRequest `" + "\n  -Uri https://example.com/x.zip -OutFile big.zip",
 		"curl --output x.iso https://e.com/d?id=1",
 		"curl -o report https://e.com/a.mp4",
 		"curl https://e.com/x.iso > x.iso",
@@ -224,22 +249,18 @@ test("下载守卫：大文件拦截与误拦/漏拦回归", () => {
 	assert.equal(kind("ops_bash", "curl -o small.json https://api.e.com/small.json"), "allow");
 });
 
-test("tools/pre-execute 接线：deny 不调用 next，放行才 next", async () => {
-	const { ctx, hooks } = stubCtx();
+test("ctx.tools.guard 接线：拒绝返回理由，放行或异常返回 undefined", () => {
+	const { ctx, guards } = stubCtx();
 	plugin.apply(ctx, plugin.Config({}));
-	const hook = hooks.get("tools/pre-execute");
-	assert.equal(typeof hook, "function");
-	let nextCalls = 0;
-	const next = async () => {
-		nextCalls += 1;
-		return { kind: "allow" };
-	};
-	const denied = await hook({ name: "bash", arguments: { command: "curl -o x.zip https://e.com/x.zip" } }, next);
-	assert.equal(denied?.kind, "deny");
-	assert.equal(nextCalls, 0);
-	const allowed = await hook({ name: "bash", arguments: { command: "curl https://api.e.com/status" } }, next);
-	assert.equal(nextCalls, 1);
-	assert.deepEqual(allowed, { kind: "allow" });
+	assert.equal(guards.length, 1);
+	const guard = guards[0];
+	const denied = guard({ name: "bash", arguments: { command: "curl -o x.zip https://e.com/x.zip" } });
+	assert.equal(typeof denied, "string");
+	assert.match(denied, /^下载守卫拦截：curl/);
+	assert.equal(guard({ name: "bash", arguments: { command: "curl https://api.e.com/status" } }), undefined);
+	// 守卫自身异常必须 fail-open，不打断其他工具。
+	const throwing = { name: "bash", arguments: { get command() { throw new Error("boom"); } } };
+	assert.equal(guard(throwing), undefined);
 });
 
 test("后台下载：owner 取 Agent.id，rootCallId 取 exec.rootCallId", async () => {
@@ -269,6 +290,7 @@ test("删除保护：链接/目录/大小未知时只删任务记录", async () 
 		assert.equal((await checkFileForDelete(task({ bytesTotal: 4 }))).reason, "size-changed");
 		assert.equal((await checkFileForDelete(task({ bytesTotal: undefined }))).reason, "size-unknown");
 		assert.equal((await checkFileForDelete(task({ finalPath: path.join(dir, "missing.bin") }))).reason, "file-missing");
+		assert.equal((await checkFileForDelete(task({ finalPath: undefined }))).reason, "path-unknown");
 		assert.equal((await checkFileForDelete(task({ finalPath: dir }))).reason, "not-a-regular-file");
 		assert.equal((await checkFileForDelete(undefined)).reason, "task-not-in-list-window");
 		assert.deepEqual(await checkFileForDelete(task({ status: "downloading" })), { refuse: false });
@@ -294,4 +316,154 @@ test("stale 标记：queued 不算 stale，状态变化也算进展", async () =
 	// 状态变为 downloading 会刷新记录；同一毫秒内 staleAfterMs=0 可能仍判 fresh，
 	// 这里只断言「不会因为 bytesDone 一直为 0 而永远 stale」的语义由 queued 覆盖。
 	assert.equal(staleOf({ id, status: "completed" }, 0), false);
+});
+
+test("兼容性声明覆盖 DSH 0.3 且不放进 0.4 预发布", () => {
+	assert.equal(pkg.engines.dsh, ">=0.2.0-rc.2 <0.4.0-0");
+	assert.equal(pkg.peerDependencies["@deepseek-ai/dsh-tools"], ">=0.2.0-rc.2 <0.4.0-0");
+	assert.equal(pkg.peerDependencies["@deepseek-ai/schemastery"], ">=3.18.4 <3.21.0");
+	assert.equal(pkg.devDependencies["@deepseek-ai/dsh-tools"], "0.3.0-rc.4");
+	assert.equal(pkg.devDependencies["@deepseek-ai/schemastery"], "~3.20.1");
+});
+
+test("等待预算扣除已耗时与收尾余量", () => {
+	const config = { downloadToolTimeoutMs: 100000, defaultWaitTimeoutMs: 60000 };
+	assert.equal(waitBudgetFor(config, 30000, 5000), 30000);
+	assert.equal(waitBudgetFor(config, 90000, 10000), 60000);
+	assert.equal(waitBudgetFor(config, undefined, 80000), 0);
+});
+
+/** 用于直接测 registerMotrixTools 的假 runner；未用方法抛错以免静默走错分支。 */
+function createFakeRunner(overrides = {}) {
+	return {
+		async callJson() { throw new Error("unexpected runner.callJson"); },
+		async call() { throw new Error("unexpected runner.call"); },
+		async openStream() { throw new Error("unexpected runner.openStream"); },
+		async addViaBridge() { return undefined; },
+		async bridgeTaskExists() { return true; },
+		dispose() {},
+		...overrides
+	};
+}
+
+function createRegisteredTool(runner, overrides = {}) {
+	const { ctx, registered } = stubCtx();
+	const config = plugin.Config({});
+	Object.assign(config, { useWatch: false, idempotent: false, ...overrides });
+	registerMotrixTools(ctx, config, { runner });
+	return registered.get("motrix");
+}
+
+function testExecution() {
+	return { callId: "call-test", rootCallId: "call-test", signal: new AbortController().signal };
+}
+
+test("queued 转 downloading 时重置停滞计时，不沿用排队耗时", async () => {
+	let listCalls = 0;
+	const task = (status, bytesDone) => ({
+		id: "t1",
+		type: "url",
+		name: "x.zip",
+		status,
+		bytesDone,
+		bytesTotal: 100,
+		createdAt: 1,
+		saveDir: os.tmpdir()
+	});
+	const runner = createFakeRunner({
+		async callJson(argv) {
+			if (argv[0] === "add") return task("queued", 0);
+			if (argv[0] !== "list") throw new Error(`unexpected command ${argv[0]}`);
+			listCalls += 1;
+			if (listCalls === 1) return { tasks: [task("queued", 0)], total: 1 };
+			if (listCalls === 2) return { tasks: [task("downloading", 0)], total: 1 };
+			return { tasks: [task("completed", 100)], total: 1 };
+		}
+	});
+	const tool = createRegisteredTool(runner, { pollIntervalMs: 50, stallWindowMs: 20 });
+	const result = await tool.execute(
+		{ action: "download", urls: ["https://example.com/x.zip"], saveDir: os.tmpdir(), waitTimeoutMs: 500 },
+		testExecution()
+	);
+	assert.equal(listCalls, 3);
+	assert.equal(result.settled, true);
+	assert.equal(result.tasks[0].status, "completed");
+	assert.equal(result.hint, undefined);
+});
+
+test("桥接提交结果不确定时重试同 key，不再回落到 CLI", async () => {
+	let bridgeAttempts = 0;
+	let cliAdds = 0;
+	const runner = createFakeRunner({
+		async addViaBridge() {
+			bridgeAttempts += 1;
+			throw new Error("socket closed");
+		},
+		async callJson(argv) {
+			if (argv[0] === "add") cliAdds += 1;
+			return { id: "should-not-add", type: "url", status: "queued" };
+		}
+	});
+	const tool = createRegisteredTool(runner, { idempotent: true });
+	await assert.rejects(
+		tool.execute(
+			{ action: "download", urls: ["https://example.com/x.zip"], saveDir: os.tmpdir(), wait: false },
+			testExecution()
+		),
+		/may already exist/
+	);
+	assert.equal(bridgeAttempts, 2);
+	assert.equal(cliAdds, 0);
+});
+
+test("桥接在提交前就不可用（返回 undefined）时仍回落 CLI", async () => {
+	let cliAdds = 0;
+	const runner = createFakeRunner({
+		async addViaBridge() { return undefined; },
+		async callJson(argv) {
+			if (argv[0] === "add") {
+				cliAdds += 1;
+				return { id: "cli-1", type: "url", status: "queued" };
+			}
+			throw new Error(`unexpected command ${argv[0]}`);
+		}
+	});
+	const tool = createRegisteredTool(runner, { idempotent: true });
+	const result = await tool.execute(
+		{ action: "download", urls: ["https://example.com/x.zip"], saveDir: os.tmpdir(), wait: false },
+		testExecution()
+	);
+	assert.equal(cliAdds, 1);
+	assert.equal(result.added, 1);
+	assert.equal(result.tasks[0].id, "cli-1");
+});
+
+test("torrent 同路径内容改变时派生不同的幂等键", async () => {
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "dsh-motrix-torrent-"));
+	try {
+		const file = path.join(dir, "same.torrent");
+		fs.writeFileSync(file, "torrent-one");
+		const bridgeParams = [];
+		const runner = createFakeRunner({
+			async addViaBridge(params) {
+				bridgeParams.push(params);
+				return { id: `task-${bridgeParams.length}`, type: "bt", status: "queued", name: "same.torrent" };
+			}
+		});
+		const tool = createRegisteredTool(runner, { idempotent: true });
+		await tool.execute(
+			{ action: "download", torrentFile: file, saveDir: dir, wait: false },
+			testExecution()
+		);
+		fs.writeFileSync(file, "torrent-two");
+		await tool.execute(
+			{ action: "download", torrentFile: file, saveDir: dir, wait: false },
+			testExecution()
+		);
+		assert.equal(bridgeParams.length, 2);
+		assert.notEqual(bridgeParams[0].base64, bridgeParams[1].base64);
+		assert.notEqual(bridgeParams[0].idempotencyKey, bridgeParams[1].idempotencyKey);
+	} finally {
+		fs.rmSync(dir, { recursive: true, force: true });
+	}
 });

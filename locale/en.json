@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "Motrix Downloads",
+    "title": "Motrix downloads",
     "description": "Download HTTP/FTP, magnet links and .torrent files through the local Motrix engine: multi-connection, resumable, and transfers outlive the tool call. Requires the Motrix app and @motrix/cli."
   }
 }

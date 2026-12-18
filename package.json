@@ -61,15 +61,15 @@
     "test:pack": "node --test test/pack.test.mjs"
   },
   "peerDependencies": {
-    "@deepseek-ai/dsh-tools": ">=0.2.0-rc.2 <0.3.0",
-    "@deepseek-ai/schemastery": ">=3.18.4 <3.20.0"
+    "@deepseek-ai/dsh-tools": ">=0.2.0-rc.2 <0.4.0-0",
+    "@deepseek-ai/schemastery": ">=3.18.4 <3.21.0"
   },
   "devDependencies": {
-    "@deepseek-ai/dsh-tools": "0.2.2-rc.2",
-    "@deepseek-ai/schemastery": "~3.19.0"
+    "@deepseek-ai/dsh-tools": "0.3.0-rc.4",
+    "@deepseek-ai/schemastery": "~3.20.1"
   },
   "engines": {
     "node": "^22.19.0 || >=24.0.0",
-    "dsh": ">=0.2.0-rc.2 <0.3.0"
+    "dsh": ">=0.2.0-rc.2 <0.4.0-0"
   }
 }
