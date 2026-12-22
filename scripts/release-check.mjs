@@ -90,6 +90,15 @@ try {
 	check("CHANGELOG 最新小节不含内部实现符号", false, "无法提取小节");
 }
 
+// 5d) README 必须写明当前 DSH 兼容范围与测试基线（engines.dsh / devDependencies），
+//     避免升级宿主或改 peer 范围后文档漏改。
+const dshRange = pkg.engines?.dsh ?? "";
+const dshBaseline = pkg.devDependencies?.["@deepseek-ai/dsh-tools"] ?? "";
+check("README 写明 DSH 兼容范围", dshRange !== "" && readme.includes(dshRange), dshRange || "package.json 缺 engines.dsh");
+check("README 写明 DSH 测试基线", dshBaseline !== "" && readme.includes(dshBaseline), dshBaseline || "package.json 缺 dsh-tools 开发依赖");
+const contributing = read("CONTRIBUTING.md");
+check("CONTRIBUTING 写明 DSH 兼容范围", dshRange !== "" && contributing.includes(dshRange), dshRange || "package.json 缺 engines.dsh");
+
 // 6) token 预算
 const report = await measure(ROOT);
 check(`常驻 token 预算 tokA ≤ ${TOKEN_BUDGET_A}`, report.totals.tokA <= TOKEN_BUDGET_A, `实测 ${report.totals.tokA}（tokB ${report.totals.tokB}）`);
