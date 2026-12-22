@@ -9,6 +9,7 @@ npm test              # 离线契约测试 + 发布边界测试（tarball 内容
 npm run test:pack     # 只跑发布边界：npm pack 后检查该有的都在、开发期文件没进包
 npm run tokens        # 模型可见 token 报表（改工具描述/参数说明前后必跑）
 npm run release:check # 发布前静态检查（版本一致/预算/清单/patch/文案），发版前必跑
+npm run release:notes -- <version> # 预览 GitHub Release 正文（来自 CHANGELOG）
 npm publish --dry-run --tag beta # 预览 beta 发布物（版本号须含 -）
 npm run selftest      # 集成自测：需本机 Motrix 与 @motrix/cli 在跑，会真实下载到临时目录
 npm pack --dry-run    # 看最终会进包的文件
@@ -53,11 +54,13 @@ npm pack --dry-run    # 看最终会进包的文件
 - 禁止改动与任务无关的结构、依赖、命名或格式；必要重构单独提交并说明原因。
 - 禁止跳过测试直接宣称完成，或用 `link:` 源代替 npm 源作为用户安装验收。
 - 禁止复制第三方品牌素材（见上方图标约束）。
+- 禁止把 CHANGELOG / GitHub Release 写成「修复若干问题」「优化体验」这类空话或堆内部符号；
+  写法与正反例见 `docs/RELEASING.md`。
 
 **审核流程**
 
 - AI 生成的注释、文档、CHANGELOG、locale 文案须逐条对照实现（字段名、默认值、命令、路径）。
-- 提交前跑 `npm test` 与 `npm run release:check`；改工具文案加跑 `npm run tokens`；发版按「发版验收」执行。
+- 提交前跑 `npm test` 与 `npm run release:check`；改工具文案加跑 `npm run tokens`；发版按 `docs/RELEASING.md` 执行。
 - PR / 提交说明列出执行的验证命令与结果；发布内容由人复核 tarball 与 npm 页面。无法确认的内容
   标注「待确认」，不得猜测。
 
@@ -82,25 +85,19 @@ npm pack --dry-run    # 看最终会进包的文件
 `release` 两个提交）：`git reset --soft origin/main` 后重提，或 `git rebase -i origin/main`。
 **不改写已推送的历史**（不 force-push）。
 
-**发版时更新 CHANGELOG**：只写用户能感知的变化；分区从 `新增功能 / 体验优化 / 问题修复 / 其他变更`
-中按需使用，不要求每版齐全。
+**发版时更新 CHANGELOG**：写法与 GitHub Release 文案标准见 `docs/RELEASING.md`「CHANGELOG 与
+GitHub Release 文案」；只写用户能感知的变化，不写内部实现细节。
 
-## 版本与发布
+## 发版
 
-版本策略、beta 与发布流程以 `docs/RELEASING.md` 为准：版本只沿 `0.0.x`；beta 用
-`0.0.x-beta.N` 并发布到 `beta` dist-tag，稳定版发布 `latest`；发布只走 tag/CI。文档改动也要
-发版才会同步到 npm 页面（README 来自已发布 tarball），README/CHANGELOG 版本声明由
-`release:check` 校验。
+发版（用户说「检查稳定性」「发正式版」「更新文档并推送 GitHub」等）按
+[`docs/RELEASING.md`](docs/RELEASING.md) 完整执行，不再向用户追问步骤。该文档是版本策略、
+CHANGELOG 与 GitHub Release 文案标准、发布步骤、本机 npm 源验收与清理的唯一说明。硬约束：
 
-## 发版验收（本机，必做）
-
-- 发完后用 **npm 源** 装到本机 profile 验收：`dsh plugin add dsh-motrix@beta`（稳定版用版本号）；
-  **不允许用 `link:` 源代表用户安装**。
-- 验收项：`list_bundles` 的 source 是 npm spec、`node_modules/dsh-motrix` 是真实目录且版本一致；
-  真实 Motrix 跑一次 `action=tasks`、一次小文件 `action=download`（sha256）、一次 `manage remove deleteFiles`、
-  一条守卫拦截。
-- 刚发布完用 `@beta` 可能仍解析到上一版（pnpm `minimumReleaseAge`）；此时用精确版本号安装。
-- GitHub 文档已更新但 npm 页面未跟属于预期；要同步就补一个 beta/patch 发版。
+- 版本只在准备发布时递增；发布只走 tag/CI；本机验收必须从 npm 源安装，不允许用 `link:` 源代替。
+- 发版前先审查并修掉阻塞 bug；`CHANGELOG` 与 GitHub Release 正文面向使用者写，写清具体变化，
+  不写内部符号、重构过程或「修复若干问题」这类空话。
+- 文档改动只有在发版后才会同步到 npm 页面（README/CHANGELOG 来自已发布 tarball）。
 
 ## 改完的自检顺序
 
@@ -108,5 +105,4 @@ npm pack --dry-run    # 看最终会进包的文件
 2. 若动了 `lib/`：再连跑一次确认没有不确定性
 3. 若动了工具签名或文案：`npm run tokens` 看数字，同步 README / CHANGELOG，并确认 `release:check` 预算通过
 4. 若动了发布相关文件：`npm pack --dry-run` 核对清单
-5. 准备发布：按 `docs/RELEASING.md` 走完整流程
-6. 发版后：按「发版验收」从 npm 装 beta/稳定版跑真实 Motrix，再宣布完成
+5. 准备发布：按 `docs/RELEASING.md` 走完整流程（含发版后从 npm 源安装、真实 Motrix 验收与清理）

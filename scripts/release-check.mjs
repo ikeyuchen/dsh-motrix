@@ -11,6 +11,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { extractReleaseNotes } from "./release-notes.mjs";
 import { measure } from "./token-report.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -76,6 +77,18 @@ check("CHANGELOG 最新版本与 package.json 一致", m?.[1] === pkg.version, m
 const readme = read("README.md");
 const rm = readme.match(new RegExp(`当前 \\*\\*${versionPattern}\\*\\*`));
 check("README 版本声明与 package.json 一致", rm?.[1] === pkg.version, rm?.[1] ? `${rm[1]} vs ${pkg.version}` : "未找到「当前 **x.y.z**」");
+
+// 5c) 最新 CHANGELOG 小节会原样成为 GitHub Release 正文：要有可发布的条目，且面向使用者写，
+//     不出现内部实现符号（正反例与完整写法见 docs/RELEASING.md）。
+try {
+	const notes = extractReleaseNotes(changelog, pkg.version);
+	check("CHANGELOG 最新小节有可发布的条目", /^-\s+/m.test(notes), `${notes.length} 字符`);
+	const internal = notes.match(/\b(?:ctx|exec|handle)\.[A-Za-z]|JobOutcome|JobHandle|JobSpec|tools\/pre-execute|codereview\b/i);
+	check("CHANGELOG 最新小节不含内部实现符号", internal === null, internal ? `发现 ${internal[0]}` : "");
+} catch (error) {
+	check("CHANGELOG 最新小节有可发布的条目", false, error.message);
+	check("CHANGELOG 最新小节不含内部实现符号", false, "无法提取小节");
+}
 
 // 6) token 预算
 const report = await measure(ROOT);

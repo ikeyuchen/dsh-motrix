@@ -499,3 +499,18 @@ test("torrent 同路径内容改变时派生不同的幂等键", async () => {
 		fs.rmSync(dir, { recursive: true, force: true });
 	}
 });
+
+test("发行说明：从 CHANGELOG 提取当前版本小节并附安装命令", async () => {
+	const { extractReleaseNotes, renderReleaseNotes } = await import("../scripts/release-notes.mjs");
+	const changelog = fs.readFileSync(path.join(ROOT, "CHANGELOG.md"), "utf8");
+	const notes = extractReleaseNotes(changelog, pkg.version);
+	assert.ok(notes.length > 0);
+	assert.match(notes, /^-\s+/m);
+	assert.ok(!/^##\s/m.test(notes), "小节不应混入下一个版本标题");
+	assert.ok(!/\b(?:ctx|exec|handle)\.[A-Za-z]|JobOutcome|JobHandle|JobSpec|tools\/pre-execute|codereview\b/i.test(notes));
+	const rendered = renderReleaseNotes(changelog, `v${pkg.version}`);
+	assert.ok(rendered.includes(notes));
+	assert.ok(rendered.includes(`dsh plugin add dsh-motrix@${pkg.version}`));
+	assert.throws(() => extractReleaseNotes(changelog, "9.9.9"), /no section/);
+	assert.throws(() => extractReleaseNotes(changelog, pkg.version.replace(/^0\.0\./, "9.9.")), /no section/);
+});
