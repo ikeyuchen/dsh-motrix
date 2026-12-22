@@ -279,6 +279,38 @@ test("后台下载：owner 取 Agent.id，rootCallId 取 exec.rootCallId", async
 	assert.deepEqual(specs[0].toolCall, { callId: "call-1", rootCallId: "root-1" });
 });
 
+test("后台下载：结果只经 JobOutcome.result 交付一次，不重复写入 output 环", async () => {
+	const { ctx, registered } = stubCtx();
+	const specs = [];
+	ctx.get = (name) => (name === "jobs" ? { start(spec) { specs.push(spec); return "motrix-test-job"; } } : undefined);
+	const runner = createFakeRunner({
+		async callJson(argv) {
+			if (argv[0] === "add") return { id: "bg-1", type: "url", status: "queued" };
+			throw new Error(`unexpected command ${argv[0]}`);
+		}
+	});
+	const config = plugin.Config({});
+	Object.assign(config, { useWatch: false, idempotent: false });
+	registerMotrixTools(ctx, config, { runner });
+	const result = await registered.get("motrix").execute(
+		{ action: "download", urls: ["https://example.com/a.iso"], saveDir: os.tmpdir(), wait: false, run_in_background: true },
+		{ callId: "call-bg", rootCallId: "root-bg", agent: { id: "session-bg" }, signal: new AbortController().signal }
+	);
+	assert.equal(result.kind, "background");
+	const appended = [];
+	const hooks = specs[0].run({
+		id: "motrix-test-job",
+		append(text) { appended.push(text); },
+		updateProgress() {}
+	});
+	const outcome = await hooks.done;
+	assert.equal(outcome.status, "completed");
+	assert.equal(JSON.parse(outcome.result).added, 1);
+	assert.equal(JSON.parse(outcome.result).tasks[0].id, "bg-1");
+	// 宿主 readBody 会把 output 环与 result 拼接后交付；两边都写会让同一份结果出现两遍。
+	assert.deepEqual(appended, []);
+});
+
 test("删除保护：链接/目录/大小未知时只删任务记录", async () => {
 	const { checkFileForDelete } = await import("../lib/inspect.js");
 	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "dsh-motrix-delete-"));
