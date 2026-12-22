@@ -2,6 +2,49 @@
 
 版本号只在准备发布时递增；只记用户可见的改动，日期按 UTC。
 
+## 0.0.4（2026-12-22）
+
+0.0.4 正式版：适配 DSH 0.3，修正后台下载归属、幂等与删除保护，并收窄下载守卫的拦截范围。
+
+### 新增功能
+
+- 支持 DSH 0.3.x（`dsh` 与 `dsh-tools` 声明范围 `>=0.2.0-rc.2 <0.4.0-0`），开发与测试基线升到
+  DSH 0.3.0-rc.4；系统提示随工具的 `guidance` 注册，在 Native 与 PTC 作用域下随工具可见性出现。
+
+### 体验优化
+
+- 下载守卫只拦「下载器 + 确实落盘 + 大文件后缀证据」：小文件、尺寸未知、stdout、管道、
+  `curl -I` / `-X HEAD`、`wget --spider`、`aria2c --dry-run` 不再误拦；证据只认下载 URL 与显式输出文件名。
+- 重写 README：新增「插件介绍 / 前置条件 / 在 DSH 中使用」，明确 DSH 包名安装方式与本地 Motrix、
+  @motrix/cli 的安装引导；插件页文案（locale zh/en）同步精简并注明依赖软件。
+- 插件图标改用配色表达与 Motrix 的关联，加入 Motrix 文字标识并整体垂直居中。
+- 等待预算扣除本次调用已耗时与 30s 收尾余量；排队任务转入下载时重置停滞计时。
+- 删除保护：已落定任务缺少 `finalPath` 时不再跳过核对；文件被改动、是链接或目录时只删任务记录。
+
+### 问题修复
+
+- 下载守卫改用 `ctx.tools.guard`，不受 `tools/pre-execute` 监听顺序影响；补齐内联 shell 与续行、
+  `wget -c`、PowerShell 表达式目标、`Start-BitsTransfer`、`bitsadmin` / `certutil` 等写法，
+  并修正请求头、URL 查询串里的 `--head` / `--spider` 等文本造成的漏拦。
+- 桥接提交结果不确定时不再回落到使用新 key 的 CLI，避免重复建任务；`.torrent` 幂等键纳入文件
+  内容摘要，同一路径替换种子文件后不会误命中旧任务。
+- 幂等键归一化：`saveDir` 尾斜杠/反斜杠、headers 顺序与大小写、`select` 写法不同不再派生不同 key；
+  重复 URL 自动去重，`added` 不再虚报。
+- 后台下载作业归属改用宿主实际字段：owner 取 `exec.agent.id`、工具调用标识取 `exec.rootCallId`；
+  完成结果只经 `JobOutcome.result` 交付一次，不再在 `job_output` 与完成通知里重复出现。
+- `select` 改为严格十进制整数解析；`filename` 禁止路径分隔符与 `..`；`saveDir` 必须为绝对路径；
+  `connections` 越界改为响亮失败。
+- 任务名/路径/错误文本压平换行，防止远端文件名伪造模型可见行；解析不出任务对象时不再返回
+  `settled: true`；`fmtBytes` 补 1023.x→1024 进位；`noteTasks` 记录状态变化，`queued` 不再永久
+  `[stale]`。
+- 兼容 DSH 0.2.2-rc.2 与 0.3.x：`@deepseek-ai/schemastery` 的 peer 范围放宽到
+  `>=3.18.4 <3.21.0`。
+
+### 其他变更
+
+- 发布链路支持 prerelease：版本号含 `-` 时发布到 `beta` dist-tag；稳定版发布 `latest`。
+- 文档审查修订：重写 README 与发布文档结构、补充 DSH/AI 协作规则与必装软件引导；同步 issue/PR 模板。
+
 ## 0.0.4-beta.10（2026-12-18）
 
 ### 新增功能
