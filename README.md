@@ -162,7 +162,7 @@ README.md / CHANGELOG.md / LICENSE
 
 ## 版本
 
-当前 **0.0.4**（稳定版）。版本规则与发布流程见 `docs/RELEASING.md`；预发布版用
+当前 **0.0.5**（稳定版）。版本规则与发布流程见 `docs/RELEASING.md`；预发布版用
 `dsh plugin add dsh-motrix@beta` 安装。
 
 ## 开源协议
