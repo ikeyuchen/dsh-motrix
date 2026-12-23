@@ -3,7 +3,7 @@
 [![CI](https://github.com/ikeyuchen/dsh-motrix/actions/workflows/ci.yml/badge.svg)](https://github.com/ikeyuchen/dsh-motrix/actions/workflows/ci.yml)
 [![npm](https://img.shields.io/npm/v/dsh-motrix?logo=npm)](https://www.npmjs.com/package/dsh-motrix)
 [![node](https://img.shields.io/node/v/dsh-motrix)](https://github.com/ikeyuchen/dsh-motrix/blob/main/package.json)
-[![DSH](https://img.shields.io/badge/DSH-%3E%3D0.2.0--rc.2%20%3C0.4.0--0-6c5ce7)](https://github.com/ikeyuchen/dsh-motrix/blob/main/package.json)
+[![DSH](https://img.shields.io/badge/DSH-%3E%3D0.2.0--rc.2%20%3C0.5.0--0-6c5ce7)](https://github.com/ikeyuchen/dsh-motrix/blob/main/package.json)
 [![license](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 ## 插件介绍
@@ -26,12 +26,12 @@
 
 | 项目 | 支持范围 |
 | --- | --- |
-| DeepSeek Harness | `>=0.2.0-rc.2 <0.4.0-0`：0.2.0-rc.2 起的 0.2.x 与 0.3.x；不含 0.4 的预发布版 |
-| 当前测试基线 | DSH `0.3.0-rc.4`（开发依赖、CI 契约测试与真实宿主验收） |
-| Node.js | `^22.19.0 || >=24.0.0`；DSH 0.3 自身要求 `^24.22.3 || >=26.13.1`，同时运行插件与宿主时需满足两者 |
+| DeepSeek Harness | `>=0.2.0-rc.2 <0.5.0-0`：0.2.0-rc.2 起的 0.2.x、0.3.x 与 0.4.x（含预发布版） |
+| 当前测试基线 | DSH `0.4.0-alpha.1`（开发依赖、CI 契约测试与真实宿主验收） |
+| Node.js | `^22.19.0 || >=24.0.0`；DSH 0.4 自身要求 `^24.22.3 || >=26.13.1`，同时运行插件与宿主时需满足两者 |
 
-兼容范围以 `package.json` 的 `engines.dsh` 与 `@deepseek-ai/dsh-tools` 的 peer 范围为准；DSH 0.2.2-rc.2 与
-0.3.0-rc.4 均已适配。测试基线随宿主升级更新，以仓库当前的 `devDependencies` 与 CI 为准。
+兼容范围以 `package.json` 的 `engines.dsh` 与 `@deepseek-ai/dsh-tools` 的 peer 范围为准；DSH 0.2.2-rc.2、
+0.3.0-rc.4 与 0.4.0-alpha.1 均已适配。测试基线随宿主升级更新，以仓库当前的 `devDependencies` 与 CI 为准。
 
 ## 前置条件
 

@@ -350,12 +350,12 @@ test("stale 标记：queued 不算 stale，状态变化也算进展", async () =
 	assert.equal(staleOf({ id, status: "completed" }, 0), false);
 });
 
-test("兼容性声明覆盖 DSH 0.3 且不放进 0.4 预发布", () => {
-	assert.equal(pkg.engines.dsh, ">=0.2.0-rc.2 <0.4.0-0");
-	assert.equal(pkg.peerDependencies["@deepseek-ai/dsh-tools"], ">=0.2.0-rc.2 <0.4.0-0");
-	assert.equal(pkg.peerDependencies["@deepseek-ai/schemastery"], ">=3.18.4 <3.21.0");
-	assert.equal(pkg.devDependencies["@deepseek-ai/dsh-tools"], "0.3.0-rc.4");
-	assert.equal(pkg.devDependencies["@deepseek-ai/schemastery"], "~3.20.1");
+test("兼容性声明覆盖 DSH 0.4 测试基线", () => {
+	assert.equal(pkg.engines.dsh, ">=0.2.0-rc.2 <0.5.0-0");
+	assert.equal(pkg.peerDependencies["@deepseek-ai/dsh-tools"], ">=0.2.0-rc.2 <0.5.0-0");
+	assert.equal(pkg.peerDependencies["@deepseek-ai/schemastery"], ">=3.18.4 <3.21.0 || >=3.20.2-alpha.3 <3.21.0");
+	assert.equal(pkg.devDependencies["@deepseek-ai/dsh-tools"], "0.4.0-alpha.1");
+	assert.equal(pkg.devDependencies["@deepseek-ai/schemastery"], "~3.20.2-alpha.3");
 });
 
 test("等待预算扣除已耗时与收尾余量", () => {
