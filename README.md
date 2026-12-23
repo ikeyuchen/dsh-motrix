@@ -1,14 +1,15 @@
-# dsh-motrix — Motrix 大文件下载（DSH 插件）
-
 <p align="center">
-  <img src="icon.svg" alt="dsh-motrix 插件图标" width="96" height="96">
+  <img src="icon.svg" width="96" height="96" alt="dsh-motrix" />
 </p>
-
-[![CI](https://github.com/ikeyuchen/dsh-motrix/actions/workflows/ci.yml/badge.svg)](https://github.com/ikeyuchen/dsh-motrix/actions/workflows/ci.yml)
-[![npm](https://img.shields.io/npm/v/dsh-motrix?logo=npm)](https://www.npmjs.com/package/dsh-motrix)
-[![node](https://img.shields.io/node/v/dsh-motrix)](https://github.com/ikeyuchen/dsh-motrix/blob/main/package.json)
-[![DSH](https://img.shields.io/badge/DSH-%3E%3D0.2.0--rc.2%20%3C0.5.0--0-6c5ce7)](https://github.com/ikeyuchen/dsh-motrix/blob/main/package.json)
-[![license](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+<h1 align="center">dsh-motrix</h1>
+<p align="center"><strong>Motrix 大文件下载（DSH 插件）</strong></p>
+<p align="center">
+  <a href="https://github.com/ikeyuchen/dsh-motrix/actions/workflows/ci.yml"><img src="https://github.com/ikeyuchen/dsh-motrix/actions/workflows/ci.yml/badge.svg" height="20" alt="CI" /></a>
+  <a href="https://www.npmjs.com/package/dsh-motrix"><img src="https://img.shields.io/npm/v/dsh-motrix?logo=npm" height="20" alt="npm" /></a>
+  <a href="https://github.com/ikeyuchen/dsh-motrix/blob/main/package.json"><img src="https://img.shields.io/node/v/dsh-motrix" height="20" alt="node" /></a>
+  <a href="https://github.com/ikeyuchen/dsh-motrix/blob/main/package.json"><img src="https://img.shields.io/badge/DSH-%3E%3D0.2.0--rc.2%20%3C0.5.0--0-6c5ce7" height="20" alt="DSH" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" height="20" alt="license" /></a>
+</p>
 
 ## 插件介绍
 
