@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Motrix downloads",
-    "description": "Download HTTP/FTP, magnet links and .torrent files through the local Motrix engine: multi-connection, resumable, and transfers outlive the tool call. Requires the Motrix app and @motrix/cli."
+    "description": "Download HTTP/FTP links, magnet links, and .torrent files with the local Motrix app: multi-connection, resumable, and downloads keep going after the tool call ends, times out, or is interrupted. Requires the Motrix desktop app and @motrix/cli."
   }
 }

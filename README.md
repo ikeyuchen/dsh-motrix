@@ -1,5 +1,9 @@
 # dsh-motrix — Motrix 大文件下载（DSH 插件）
 
+<p align="center">
+  <img src="icon.svg" alt="dsh-motrix 插件图标" width="96" height="96">
+</p>
+
 [![CI](https://github.com/ikeyuchen/dsh-motrix/actions/workflows/ci.yml/badge.svg)](https://github.com/ikeyuchen/dsh-motrix/actions/workflows/ci.yml)
 [![npm](https://img.shields.io/npm/v/dsh-motrix?logo=npm)](https://www.npmjs.com/package/dsh-motrix)
 [![node](https://img.shields.io/node/v/dsh-motrix)](https://github.com/ikeyuchen/dsh-motrix/blob/main/package.json)
@@ -8,19 +12,21 @@
 
 ## 插件介绍
 
-把本机 [Motrix](https://motrix.app) 下载引擎接入 DeepSeek Harness（DSH）：在对话中由 AI 调用
-`motrix` 工具下载大文件，多线程、断点续传；传输在 Motrix 应用内进行，工具超时或会话中断不会
-打断已开始的下载。
+把本机 [Motrix](https://motrix.app) 下载引擎接入 DeepSeek Harness（DSH），让 AI 通过 `motrix`
+工具下载、查看和管理文件。支持 HTTP(S)/FTP、磁力链接与 `.torrent`；多连接、支持断点续传。
+下载在 Motrix 中进行，工具超时或会话中断不会打断。
 
-一个模型可见的网关工具 `motrix`（`action = download | tasks | manage`），配套一条随工具可见性
-显示的使用指引与内置下载守卫。守卫只拦 shell 里下载器下载大文件（URL 或输出文件名命中大文件
-后缀），未命中大文件后缀的命令直接放行；守卫本身没有工具与提示段，常驻 token 为 0。
+`motrix` 工具用 `action` 选择三种操作：
 
 | action | 用途 |
 | --- | --- |
-| `download` | 添加 HTTP(S)/FTP/磁力/.torrent 下载任务（可多 URL），默认等待落定并汇报进度与最终路径；落定后校验落盘文件，可传 `sha256` 校验；`proxy` 可走 HTTP/HTTPS/SOCKS4/SOCKS5/SOCKS5H 代理；`wait:false` 入队即返回 |
-| `tasks` | 任务列表（进度、速度、ETA、保存路径、任务 id）与全局速度统计，用于轮询 |
-| `manage` | `op = pause \| resume \| remove`；`remove` 配 `deleteFiles: true` 才删文件，且删前核对文件是否仍是当初那次下载 |
+| `download` | 提交 HTTP(S)/FTP、磁力或 `.torrent` 下载，默认等待并返回进度与保存路径；可用 `sha256` 校验文件、用 `wait:false` 入队即返回；HTTP/FTP 下载支持 HTTP/HTTPS/SOCKS4/SOCKS5/SOCKS5H 代理。 |
+| `tasks` | 查看任务进度、速度、预计剩余时间、保存路径与任务 id。 |
+| `manage` | `op = pause \| resume \| remove`；`remove` 配 `deleteFiles: true` 才删除文件，且删前会核对文件是否仍是当初那次下载。 |
+
+内置下载守卫会拦截 shell 中的大文件下载，并提示改用 `motrix`。守卫不读取实际文件大小，只按下载
+URL 或显式输出文件名的后缀判断；不落盘、只探测或未命中后缀的命令直接放行。完整规则见
+[SECURITY.md](https://github.com/ikeyuchen/dsh-motrix/blob/main/SECURITY.md)。
 
 ## 兼容性
 
@@ -35,7 +41,7 @@
 
 ## 前置条件
 
-插件依赖本机两个软件：
+除 DSH 外，还需：
 
 1. **Motrix 桌面应用**：从 <https://motrix.app> 安装，并至少启动一次。
 2. **@motrix/cli**（Node.js 版本要求见上方「兼容性」）：
@@ -44,16 +50,15 @@
    npm install -g @motrix/cli@latest
    ```
 
-DSH 与 Node.js 的版本要求见上方「兼容性」。
-
-确认 `motrix` 命令可执行、桌面应用正在运行。桥接不可达时插件会尝试静默拉起应用
-（`--opened-at-login=1`，不弹主窗口；`launchHidden: false` 可关闭）；Linux 会回退到
-`motrix open`。需要代理时在 Motrix 应用内设置，或在调用时传 `proxy`
-（HTTP/HTTPS/SOCKS4/SOCKS5/SOCKS5H）。
+确认 `motrix` 命令可执行且 Motrix 正在运行。桥接不可达时，插件会尝试静默拉起应用（不弹主窗口；
+`launchHidden: false` 可关闭），Linux 会回退到 `motrix open`。需要代理时，可在 Motrix 应用内
+设置，或在调用时传 `proxy`（HTTP/HTTPS/SOCKS4/SOCKS5/SOCKS5H）。
 
 ## 在 DSH 中使用
 
-**安装（三选一）**
+### 安装
+
+三选一：
 
 1. DSH →「插件」→「添加插件」→ 输入包名 `dsh-motrix`，安装源保持「npm 官方源」→ 安装 →
    启用 `tool-motrix`。
@@ -69,16 +74,15 @@ DSH 与 Node.js 的版本要求见上方「兼容性」。
    dsh plugin --profile <profile> add ./dsh-motrix
    ```
 
-完成前置条件后，安装无需额外配置。在对话中直接说明需求即可，例如「用 Motrix 下载 <链接> 到
-<目录>」，模型会调用 `motrix`；任务在 Motrix 应用内可见，也可用 `action=tasks` 查询。
+安装后无需额外配置。直接说明需求即可，例如「用 Motrix 下载 <链接> 到 <目录>」；也可以让 AI
+查看进度、暂停、恢复或移除任务。任务在 Motrix 中执行，也可在应用内查看。
 
-镜像源（npmmirror）同步有延迟，可用 `npm view dsh-motrix dist-tags` 核对发布版本。组合包声明在
-`cordis.patch.yml`，依赖以 peer 形式声明，无需构建步骤。
+镜像源（npmmirror）同步有延迟，可用 `npm view dsh-motrix dist-tags` 核对发布版本。
 
 ## 配置
 
-默认值以 `lib/index.js` 的 Schemastery `Config` 为准（守卫字段的 schema 定义在 `lib/guard.js`，
-并入同一 `Config`）。非法配置在加载时即报错。需要覆盖时写进 profile 的 `cordis.patch.yml`：
+通常无需配置。要修改默认值时，在 profile 的 `cordis.patch.yml` 中覆盖对应字段。配置会在插件
+加载时校验，非法值直接报错；默认值与约束以 `lib/index.js` 的 `Config` 为准。
 
 ```yaml
 - id: tool-motrix
@@ -120,18 +124,13 @@ DSH 与 Node.js 的版本要求见上方「兼容性」。
 
 ## 行为要点
 
-- 等待循环以 `completed` / `seeding` / `paused` / `error` 为落定；输出经过紧凑投影。
+- 任务进入 `completed` / `seeding` / `paused` / `error` 时，默认等待结束并返回紧凑结果。
 - 失败任务带 `errorCode` / `stage` / `source`；多 URL 时单个源失败不影响其余源。
 - 桥接提交的结果无法确认时，不再回落 CLI 重复建任务，而是提示先查询任务。
 - `remove` 对已落定（`completed` / `seeding`）任务先核对文件（存在、普通文件、非符号链接、
   大小可核对且相符）；不符或拿不到路径时只删任务记录并给出 `keptReason`。未落定任务按清理
   未完成文件处理。
 - 停滞检测在下载任务长时间无字节增长时提前返回；`fetching_metadata` 与排队任务不参与判定。
-- 守卫只拦「下载器 + 真正落盘 + 大文件后缀证据」（`guardLargeExtensions`）：证据取自下载 URL 的
-  文件名与显式输出文件名，`-e/--referer` 等参数里的 URL 不算。守卫不读取实际文件大小；未命中
-  这些后缀，或只写 stdout、`-o /dev/null`、只读探测的调用直接放行。`wget`、`aria2c` 等默认落盘
-  且后缀命中的命令即使接了管道也会拦截。覆盖范围与未覆盖项见
-  [SECURITY.md](https://github.com/ikeyuchen/dsh-motrix/blob/main/SECURITY.md)。
 
 ## 仓库结构
 
