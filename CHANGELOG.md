@@ -4,7 +4,7 @@
 
 ## 0.0.4（2026-12-22）
 
-0.0.4 正式版：支持 DSH 0.3，修复后台下载、重复任务与删除保护的问题，下载守卫不再误拦小文件。
+0.0.4 正式版：支持 DSH 0.3，修复后台下载、重复任务与删除保护的问题；下载守卫改为只在真正落盘且命中大文件后缀时拦截。
 
 ### 新增功能
 
@@ -13,8 +13,9 @@
 
 ### 体验优化
 
-- 下载守卫只拦「下载器 + 真正落盘 + 大文件后缀」：小文件、尺寸未知、stdout、管道、`curl -I` /
-  `-X HEAD`、`wget --spider`、`aria2c --dry-run` 直接放行；证据只看下载 URL 与显式输出文件名。
+- 下载守卫只拦「下载器 + 真正落盘 + 大文件后缀」：不读取实际文件大小，未命中后缀的命令、stdout、
+  `curl -I` / `-X HEAD`、`wget --spider`、`aria2c --dry-run` 直接放行；证据只看下载 URL 与显式
+  输出文件名，默认落盘的 `wget` / `aria2c` 即使接了管道也仍可能拦截。
 - 等待下载时，预算会扣除本次调用已经花掉的时间并留出 30 秒收尾；排队任务转入下载后重新计算停滞
   时间，不再因为排队耗时长而被误判为停滞。
 - 任务列表的 `[stale]` 标记更准确：排队中的任务不再被标为停滞，状态变化也算进展。
@@ -87,10 +88,10 @@
 
 - 下载守卫改为只拦「下载器 + 确实落盘 + 大文件后缀证据」：此前只要出现 `-o`/`-O`/`-OutFile`
   等写盘参数就拦截，`curl -o small.json`、`curl -o /dev/null` 探活、`Invoke-WebRequest
-  -OutFile small.json` 这类小文件下载会被误拦并产生大量报错。现在小文件与尺寸未知一律放行，
-  证据只认下载 URL 与输出文件名的后缀（`guardLargeExtensions`），`-e`/`--referer`/`--data`
-  等参数里的 URL 不算；stdout、管道、`curl -I`/`-X HEAD`、`wget --spider`、`aria2c --dry-run`
-  也不算落盘。
+  -OutFile small.json` 这类未命中大文件后缀的下载会被误拦并产生大量报错。现在守卫不读取实际
+  文件大小，证据只认下载 URL 与输出文件名的后缀（`guardLargeExtensions`），`-e`/`--referer`/
+  `--data` 等参数里的 URL 不算；stdout、`curl -I`/`-X HEAD`、`wget --spider`、`aria2c --dry-run`
+  不算落盘，默认落盘的 `wget`/`aria2c` 即使接了管道仍可能拦截。
 - 下载守卫补齐判定：内联 shell 后跟 `2>/dev/null` 等重定向（`bash -c '…' 2>/dev/null`）、
   `wget -c` 续传、`wget --output-document=-`、PowerShell 表达式目标（`-OutFile (Join-Path …)`）、
   `Start-BitsTransfer -Dest`、`bitsadmin`/`certutil` 末位目标、`aria2c --dry-run=false`、

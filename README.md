@@ -12,13 +12,13 @@
 `motrix` 工具下载大文件，多线程、断点续传；传输在 Motrix 应用内进行，工具超时或会话中断不会
 打断已开始的下载。
 
-一个模型可见的网关工具 `motrix`（`action = download | tasks | manage`），配套一条系统提示与
-内置下载守卫。守卫只拦 shell 里下载器下载大文件（URL 或输出文件名命中大文件后缀），小文件
-直接放行；守卫本身没有工具与提示段，常驻 token 为 0。
+一个模型可见的网关工具 `motrix`（`action = download | tasks | manage`），配套一条随工具可见性
+显示的使用指引与内置下载守卫。守卫只拦 shell 里下载器下载大文件（URL 或输出文件名命中大文件
+后缀），未命中大文件后缀的命令直接放行；守卫本身没有工具与提示段，常驻 token 为 0。
 
 | action | 用途 |
 | --- | --- |
-| `download` | 添加 HTTP(S)/FTP/磁力/.torrent 下载任务（可多 URL），默认等待落定并汇报进度与最终路径；落定后校验落盘文件，可传 `sha256` 校验；`proxy` 可走 HTTP/SOCKS4/SOCKS5 代理；`wait:false` 入队即返回 |
+| `download` | 添加 HTTP(S)/FTP/磁力/.torrent 下载任务（可多 URL），默认等待落定并汇报进度与最终路径；落定后校验落盘文件，可传 `sha256` 校验；`proxy` 可走 HTTP/HTTPS/SOCKS4/SOCKS5/SOCKS5H 代理；`wait:false` 入队即返回 |
 | `tasks` | 任务列表（进度、速度、ETA、保存路径、任务 id）与全局速度统计，用于轮询 |
 | `manage` | `op = pause \| resume \| remove`；`remove` 配 `deleteFiles: true` 才删文件，且删前核对文件是否仍是当初那次下载 |
 
@@ -38,7 +38,7 @@
 插件依赖本机两个软件：
 
 1. **Motrix 桌面应用**：从 <https://motrix.app> 安装，并至少启动一次。
-2. **@motrix/cli**（Node.js ≥ 22.19 或 ≥ 24）：
+2. **@motrix/cli**（Node.js 版本要求见上方「兼容性」）：
 
    ```bash
    npm install -g @motrix/cli@latest
@@ -48,7 +48,8 @@ DSH 与 Node.js 的版本要求见上方「兼容性」。
 
 确认 `motrix` 命令可执行、桌面应用正在运行。桥接不可达时插件会尝试静默拉起应用
 （`--opened-at-login=1`，不弹主窗口；`launchHidden: false` 可关闭）；Linux 会回退到
-`motrix open`。需要代理时在 Motrix 应用内设置，或在调用时传 `proxy`（HTTP/SOCKS4/SOCKS5）。
+`motrix open`。需要代理时在 Motrix 应用内设置，或在调用时传 `proxy`
+（HTTP/HTTPS/SOCKS4/SOCKS5/SOCKS5H）。
 
 ## 在 DSH 中使用
 
@@ -76,8 +77,8 @@ DSH 与 Node.js 的版本要求见上方「兼容性」。
 
 ## 配置
 
-默认值全部写在 `lib/index.js` 的 Schemastery `Config` 里，非法配置在加载时即报错。需要覆盖时
-写进 profile 的 `cordis.patch.yml`：
+默认值以 `lib/index.js` 的 Schemastery `Config` 为准（守卫字段的 schema 定义在 `lib/guard.js`，
+并入同一 `Config`）。非法配置在加载时即报错。需要覆盖时写进 profile 的 `cordis.patch.yml`：
 
 ```yaml
 - id: tool-motrix
@@ -127,8 +128,9 @@ DSH 与 Node.js 的版本要求见上方「兼容性」。
   未完成文件处理。
 - 停滞检测在下载任务长时间无字节增长时提前返回；`fetching_metadata` 与排队任务不参与判定。
 - 守卫只拦「下载器 + 真正落盘 + 大文件后缀证据」（`guardLargeExtensions`）：证据取自下载 URL 的
-  文件名与显式输出文件名，`-e/--referer` 等参数里的 URL 不算。小文件、尺寸未知、`-o /dev/null`、
-  stdout 与管道的下载直接放行。覆盖范围与未覆盖项见
+  文件名与显式输出文件名，`-e/--referer` 等参数里的 URL 不算。守卫不读取实际文件大小；未命中
+  这些后缀，或只写 stdout、`-o /dev/null`、只读探测的调用直接放行。`wget`、`aria2c` 等默认落盘
+  且后缀命中的命令即使接了管道也会拦截。覆盖范围与未覆盖项见
   [SECURITY.md](https://github.com/ikeyuchen/dsh-motrix/blob/main/SECURITY.md)。
 
 ## 仓库结构

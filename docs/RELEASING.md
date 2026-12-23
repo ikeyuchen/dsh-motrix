@@ -39,7 +39,8 @@ GitHub」时，按本文完整执行，不再向用户逐项确认步骤。事�
 - 对照当前 DSH 与 `@motrix/cli` 实际版本核验兼容性声明与行为；涉及新宿主版本时用真实宿主跑一遍
   工具与使用提示（`guidance`）。
 - 改 `engines.dsh`、`@deepseek-ai/dsh-tools` 的 peer 范围或测试基线时，同步 README 顶部的 DSH 徽章、
-  「兼容性」表与 `CONTRIBUTING.md` 的环境声明；`release:check` 会校验这几处写明了当前范围与基线。
+  「兼容性」表与 `CONTRIBUTING.md` 的环境声明；`release:check` 会校验 README、CONTRIBUTING 写明
+  `engines.dsh`，并校验 README 写明当前 `@deepseek-ai/dsh-tools` 开发版本，徽章与 peer 范围仍需人工核对。
 - 检查 GitHub Actions 最近一次 CI 是否通过（`gh run list`），不要把失败或未跑的 CI 说成通过。
 - 发现 bug：能修就修并补回归测试；修后重跑全部检查。修不了或属已知边界的，写入发布说明/风险；
   有阻塞问题就不要发稳定版。
@@ -61,7 +62,7 @@ npm pack --dry-run    # 看最终会进包的文件
 - `selftest` 需要真实 Motrix 在跑、`motrix` 在 PATH（`@motrix/cli`）；它不进 CI，所以发版前本机必跑。
 - `prepublishOnly` 会再执行 `release:check` 与 `npm test`；CI 在 Windows/Ubuntu 上跑测试与检查。
 - `release:check` 还会校验最新 CHANGELOG 小节能生成发行说明、含条目且不含内部实现符号，以及
-  README / CONTRIBUTING 写明当前 DSH 兼容范围与测试基线。
+  README 写明当前 DSH 兼容范围与测试基线、README / CONTRIBUTING 写明 DSH 兼容范围。
 
 ## CHANGELOG 与 GitHub Release 文案
 
@@ -177,5 +178,5 @@ dsh plugin --profile desktop add dsh-motrix@<version>   # profile 名以本机 D
   与 Release）、当前 DSH profile 可写。
 - 推送凭据按全局工作纪律从 Bitwarden 取，通过 `git-push.ps1` 注入子进程；不把 token 写入仓库、
   git config、`.npmrc` 或日志。
-- `npm run release:notes -- <version>` 可预览 GitHub Release 正文；`node scripts/release-notes.mjs`
-  同义。
+- `npm run release:notes -- <version>` 可预览 GitHub Release 正文；
+  `node scripts/release-notes.mjs <version>` 同义。

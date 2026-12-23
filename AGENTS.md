@@ -29,7 +29,7 @@ npm pack --dry-run    # 看最终会进包的文件
 - **工具描述与参数说明是每请求常驻 token**：只写「做什么 + 返回什么 + 一条约束」，参数说明一句话。
   改完跑 `npm run tokens`，预算由 `release:check` 把关（tokA ≤ 460）。
 - **路径不写死盘符**：机器相关值只走 Config（`cliCommand` / `motrixExePath` / `endpoint`），
-  默认值写在 `lib/index.js` 的 schema 里。
+  默认值写在 Config schema 里（守卫项由 `lib/guard.js` 提供）。
 - **子进程一律走 `lib/runner.js`**：必须能被 `ctx.effect` 清理，不吞取消信号；长任务走 `ctx.jobs`。
 - **平台差异用运行时探测**（`win32` / `darwin` / linux 分支），不按开发机写死；不改 CLI 参数语义。
 - **图标不复刻第三方品牌**：只用配色/抽象元素暗示关联（当前：Motrix 紫 + 本插件青色下载字形），
@@ -43,7 +43,7 @@ npm pack --dry-run    # 看最终会进包的文件
 | 内容 | 事实源 |
 |---|---|
 | 工具名 / 参数 / 枚举 / 输出 | `lib/tools.js` 的 `defineTool` |
-| Config 键、默认值、约束 | `lib/index.js` 的 `Config` |
+| Config 键、默认值、约束 | `lib/index.js` 的 `Config`（守卫项 schema 来自 `lib/guard.js`） |
 | 组合包行与包名 | `cordis.patch.yml`、`package.json` |
 | 命令与发布流程 | `package.json` scripts、`docs/RELEASING.md` |
 | 门禁 | `scripts/release-check.mjs`、`test/` |
