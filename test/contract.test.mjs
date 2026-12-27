@@ -198,7 +198,25 @@ test("下载守卫：大文件拦截与误拦/漏拦回归", () => {
 		"cmd /c \"curl -o x.zip https://e.com/x.zip\" 2>NUL",
 		"iwr https://e.com/d?id=1 -OutFile (Join-Path $env:TEMP 'x.zip')",
 		"Invoke-WebRequest -Uri https://e.com/d?id=1 -OutFile ($dir + '\\x.iso')",
-		"aria2c --dry-run=false https://e.com/x.iso"
+		"aria2c --dry-run=false https://e.com/x.iso",
+		'curl https://e.com/download > "big file.zip"',
+		"wget -qO- https://e.com/x.zip > out.zip",
+		'wget -qO- https://e.com/x.zip > "out file.zip"',
+		"$r = Invoke-WebRequest -Uri https://e.com/x.zip -OutFile x.zip",
+		"sudo -u root curl -o x.zip https://e.com/x.zip",
+		"timeout -s KILL 60 curl -o x.zip https://e.com/x.zip",
+		"env -u HOME curl -o x.zip https://e.com/x.zip",
+		'echo "$(curl -o x.zip https://e.com/x.zip)"',
+		'out="$(curl -o x.zip https://e.com/x.zip)"',
+		"echo `curl -o x.zip https://e.com/x.zip`",
+		"curl -O example.com/x.zip",
+		"wget example.com/x.zip",
+		"curl -O --url=https://e.com/x.zip",
+		'& "C:\\Program Files\\curl\\curl.exe" -o x.zip https://e.com/x.zip',
+		"FOO='a b' curl -o x.zip https://e.com/x.zip",
+		"Invoke-WebRequest -Uri https://e.com/download -OutFile (Join-Path (Get-Location) 'x.zip')",
+		"Start-BitsTransfer -Source https://e.com/download -Destin x.zip",
+		"iwr https://e.com/download -OutF x.zip"
 	]) {
 		assert.equal(kind("bash", command), "deny", `应拦截: ${command}`);
 	}
@@ -240,7 +258,20 @@ test("下载守卫：大文件拦截与误拦/漏拦回归", () => {
 		"curl -o small.json -e https://e.com/a.zip https://api.e.com/x",
 		"curl -o small.json --referer \"https://e.com/x.iso\" https://api.e.com/status",
 		"curl -X HEAD -o small.json https://e.com/x.zip",
-		"curl -e https://e.com/a.zip https://api.e.com/status"
+		"curl -e https://e.com/a.zip https://api.e.com/status",
+		"curl -Tmovie.zip https://api.e.com/upload",
+		"curl -d@payload.zip https://api.e.com/ingest",
+		"curl -bcookies.zip https://api.e.com/json",
+		"curl -ehttps://e.com/a.zip https://api.e.com/status",
+		"wget -oMyLOG.zip https://api.e.com/small",
+		"curl -d 'a > b.zip' https://api.e.com/ingest",
+		"curl -o small.json https://api.e.com/status -H 'X: a > b.zip'",
+		'curl "https://api.e.com/download?next->x.zip"',
+		"Copy-Item a -Destination (Join-Path $d 'x.zip'); iwr https://e.com/small.json",
+		"New-Item -Destination (Join-Path $d 'x.zip'); Invoke-WebRequest -Uri https://e.com/download",
+		"iwr https://e.com/small.json -OutFile small.json -Headers @{'X'='-Destination (x.zip)'}",
+		'curl "https://e.com/x.zip?flag=-O"',
+		'curl "https://e.com/x.zip?q=--remote-name"'
 	]) {
 		assert.equal(kind("bash", command), "allow", `应放行: ${command}`);
 	}
@@ -338,24 +369,59 @@ test("删除保护：链接/目录/大小未知时只删任务记录", async () 
 	}
 });
 
-test("stale 标记：queued 不算 stale，状态变化也算进展", async () => {
+test("stale 标记：queued 不算 stale，下载中无进展会标 stale", async () => {
 	const { noteTasks, staleOf } = await import("../lib/inspect.js");
-	const id = `test-stale-${Date.now()}`;
-	noteTasks([{ id, status: "queued", bytesDone: 0 }]);
-	// 模拟时间流逝：staleAfterMs=0 时下载中任务应 stale，但 queued 不应。
+	const id = `test-stale-${Date.now()}-${Math.random()}`;
 	noteTasks([{ id, status: "queued", bytesDone: 0 }]);
 	assert.equal(staleOf({ id, status: "queued" }, 0), false);
-	// 状态变为 downloading 会刷新记录；同一毫秒内 staleAfterMs=0 可能仍判 fresh，
-	// 这里只断言「不会因为 bytesDone 一直为 0 而永远 stale」的语义由 queued 覆盖。
+	for (const status of ["fetching_metadata", "downloading", "finalizing"]) {
+		noteTasks([{ id, status, bytesDone: 1 }]);
+		assert.equal(staleOf({ id, status }, 0), true, `${status} 无进展应 stale`);
+	}
+	// 字节数变化刷新进展时间。
+	noteTasks([{ id, status: "downloading", bytesDone: 2 }]);
+	assert.equal(staleOf({ id, status: "downloading" }, 1000), false);
 	assert.equal(staleOf({ id, status: "completed" }, 0), false);
 });
 
 test("兼容性声明覆盖 DSH 0.4 测试基线", () => {
 	assert.equal(pkg.engines.dsh, ">=0.2.0-rc.2 <0.5.0-0");
 	assert.equal(pkg.peerDependencies["@deepseek-ai/dsh-tools"], ">=0.2.0-rc.2 <0.5.0-0");
-	assert.equal(pkg.peerDependencies["@deepseek-ai/schemastery"], ">=3.18.4 <3.21.0 || >=3.20.2-alpha.3 <3.21.0");
-	assert.equal(pkg.devDependencies["@deepseek-ai/dsh-tools"], "0.4.0-alpha.1");
-	assert.equal(pkg.devDependencies["@deepseek-ai/schemastery"], "~3.20.2-alpha.3");
+	assert.equal(pkg.peerDependencies["@deepseek-ai/schemastery"], ">=3.18.4 <3.22.0-0 || >=3.20.2-alpha.3 <3.22.0-0");
+	assert.equal(pkg.devDependencies["@deepseek-ai/dsh-tools"], "0.4.0-rc.1");
+	assert.equal(pkg.devDependencies["@deepseek-ai/schemastery"], "~3.21.0");
+});
+
+test("sha256 显式校验：未完成/路径缺失/远端如实报告，未请求时不占字段", async () => {
+	const { verifyTask } = await import("../lib/inspect.js");
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "dsh-motrix-verify-"));
+	try {
+		const file = path.join(dir, "a.bin");
+		fs.writeFileSync(file, "abc");
+		const sha = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
+		const task = (over = {}) => ({ status: "completed", finalPath: file, bytesTotal: 3, ...over });
+		assert.deepEqual(await verifyTask(task(), sha), { ok: true, sha256: "match" });
+		assert.equal(await verifyTask(task()), undefined);
+		assert.deepEqual(await verifyTask(task({ status: "paused" }), sha), { ok: false, reason: "not-settled" });
+		assert.deepEqual(await verifyTask(task({ finalPath: undefined }), sha), { ok: false, reason: "path-unknown" });
+		assert.deepEqual(await verifyTask(task(), sha, undefined, { remote: true }), { ok: false, reason: "remote" });
+	} finally {
+		fs.rmSync(dir, { recursive: true, force: true });
+	}
+});
+
+test("远端 endpoint 删除不凭本机文件放行 --delete-files", async () => {
+	const { checkFileForDelete } = await import("../lib/inspect.js");
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "dsh-motrix-remote-"));
+	try {
+		const file = path.join(dir, "a.bin");
+		fs.writeFileSync(file, "abc");
+		const task = { status: "completed", finalPath: file, bytesTotal: 3 };
+		assert.deepEqual(await checkFileForDelete(task, { remote: true }), { refuse: true, reason: "remote" });
+		assert.deepEqual(await checkFileForDelete({ status: "downloading" }, { remote: true }), { refuse: false });
+	} finally {
+		fs.rmSync(dir, { recursive: true, force: true });
+	}
 });
 
 test("等待预算扣除已耗时与收尾余量", () => {
@@ -498,6 +564,148 @@ test("torrent 同路径内容改变时派生不同的幂等键", async () => {
 	} finally {
 		fs.rmSync(dir, { recursive: true, force: true });
 	}
+});
+
+test("非法 waitTimeoutMs 在创建任务前失败", async () => {
+	let calls = 0;
+	const runner = createFakeRunner({
+		async callJson() {
+			calls += 1;
+			return { id: "x", type: "url", status: "queued" };
+		}
+	});
+	const tool = createRegisteredTool(runner, {});
+	for (const waitTimeoutMs of [0, -5, Number.NaN]) {
+		await assert.rejects(
+			tool.execute({ action: "download", urls: ["https://example.com/x.zip"], saveDir: os.tmpdir(), waitTimeoutMs }, testExecution()),
+			/waitTimeoutMs/
+		);
+	}
+	assert.equal(calls, 0);
+});
+
+test("等待预算截断轮询间隔，不超预算等待", async () => {
+	const task = { id: "t-budget", type: "url", name: "x.zip", status: "queued", bytesDone: 0, bytesTotal: 100, createdAt: 1, saveDir: os.tmpdir() };
+	let listCalls = 0;
+	const runner = createFakeRunner({
+		async callJson(argv) {
+			if (argv[0] === "add") return task;
+			if (argv[0] === "list") {
+				listCalls += 1;
+				return { tasks: [task], total: 1 };
+			}
+			throw new Error(`unexpected command ${argv[0]}`);
+		}
+	});
+	const tool = createRegisteredTool(runner, { pollIntervalMs: 2000, stallWindowMs: 0 });
+	const started = Date.now();
+	const result = await tool.execute(
+		{ action: "download", urls: ["https://example.com/x.zip"], saveDir: os.tmpdir(), waitTimeoutMs: 30 },
+		testExecution()
+	);
+	const elapsed = Date.now() - started;
+	assert.equal(result.settled, false);
+	assert.equal(listCalls, 2);
+	assert.ok(elapsed < 500, `等待 ${elapsed}ms 超过预算容差`);
+	assert.match(result.hint, /Wait budget of 30 ms exhausted/);
+});
+
+test("取消发生在轮询等待前会立即结束，不等待完整轮询间隔", async () => {
+	const task = { id: "t-cancel", type: "url", name: "x.zip", status: "queued", bytesDone: 0, bytesTotal: 100, createdAt: 1, saveDir: os.tmpdir() };
+	const controller = new AbortController();
+	const runner = createFakeRunner({
+		async callJson(argv) {
+			if (argv[0] === "add") return task;
+			if (argv[0] === "list") {
+				controller.abort(new Error("cancelled by test"));
+				return { tasks: [task], total: 1 };
+			}
+			throw new Error(`unexpected command ${argv[0]}`);
+		}
+	});
+	const tool = createRegisteredTool(runner, { pollIntervalMs: 10000, stallWindowMs: 0 });
+	const started = Date.now();
+	await assert.rejects(
+		tool.execute(
+			{ action: "download", urls: ["https://example.com/x.zip"], saveDir: os.tmpdir(), waitTimeoutMs: 60000 },
+			{ callId: "c", rootCallId: "c", signal: controller.signal }
+		),
+		/cancelled by test/
+	);
+	assert.ok(Date.now() - started < 1500);
+});
+
+test("桥接存在性校验期间取消会立即上抛，不回退 CLI", async () => {
+	const controller = new AbortController();
+	let existsCalls = 0;
+	let cliAdds = 0;
+	const runner = createFakeRunner({
+		async addViaBridge() {
+			return { id: "bridge-1", type: "url", name: "x.zip", status: "queued" };
+		},
+		async bridgeTaskExists() {
+			existsCalls += 1;
+			controller.abort(new Error("cancel-exists"));
+			return false;
+		},
+		async callJson(argv) {
+			if (argv[0] === "add") cliAdds += 1;
+			return { id: "cli-1", type: "url", status: "queued" };
+		}
+	});
+	const tool = createRegisteredTool(runner, { idempotent: true });
+	await assert.rejects(
+		tool.execute(
+			{ action: "download", urls: ["https://example.com/x.zip"], saveDir: os.tmpdir(), wait: false },
+			{ callId: "c", rootCallId: "c", signal: controller.signal }
+		),
+		/cancel-exists/
+	);
+	assert.equal(existsCalls, 1);
+	assert.equal(cliAdds, 0);
+});
+
+test("桥接明确拒绝不重试也不报结果未知", async () => {
+	let attempts = 0;
+	let cliAdds = 0;
+	const rejected = new Error("motrix bridge download/add failed: invalid uris");
+	rejected.rejected = true;
+	const runner = createFakeRunner({
+		async addViaBridge() {
+			attempts += 1;
+			throw rejected;
+		},
+		async callJson(argv) {
+			if (argv[0] === "add") cliAdds += 1;
+			return { id: "cli-1", type: "url", status: "queued" };
+		}
+	});
+	const tool = createRegisteredTool(runner, { idempotent: true });
+	await assert.rejects(
+		tool.execute(
+			{ action: "download", urls: ["https://example.com/x.zip"], saveDir: os.tmpdir(), wait: false },
+			testExecution()
+		),
+		/bridge download\/add failed/
+	);
+	assert.equal(attempts, 1);
+	assert.equal(cliAdds, 0);
+});
+
+test("select 超出安全整数时响亮失败", async () => {
+	const runner = createFakeRunner({
+		async callJson() {
+			throw new Error("应当先拒绝参数，不应调用 runner");
+		}
+	});
+	const tool = createRegisteredTool(runner, {});
+	await assert.rejects(
+		tool.execute(
+			{ action: "download", urls: ["magnet:?xt=urn:btih:example"], saveDir: os.tmpdir(), select: "9007199254740993" },
+			testExecution()
+		),
+		/select index is too large/
+	);
 });
 
 test("发行说明：从 CHANGELOG 提取当前版本小节并附安装命令", async () => {
